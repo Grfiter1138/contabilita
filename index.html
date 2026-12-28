@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contabilità">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Contabilità</title>
+<style>
+:root{
+  --bg:#f5f5f7; --panel:#ffffff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e3e8;
+  --accent:#0a66d8; --accent-ink:#fff; --pos:#1f8a4c; --neg:#c62828; --soft:#f0f1f4;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 10px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#1c1c1e; --panel:#2a2a2d; --ink:#f2f2f7; --muted:#a1a1a8; --line:#3a3a3e;
+    --accent:#3d8bfd; --accent-ink:#fff; --pos:#4cc27a; --neg:#ff6b6b; --soft:#333337;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:24px;padding:12px 24px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:16px}
+nav{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:9px}
+.tab{border:0;background:transparent;padding:6px 16px;border-radius:7px;cursor:pointer;color:var(--muted);font-weight:500}
+.tab.active{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+main{padding:20px 24px 48px;max-width:1280px;margin:0 auto}
+h1{font-size:24px;margin:0;font-weight:700;min-width:220px;text-align:center}
+h2{font-size:15px;margin:0 0 12px;font-weight:650}
+.monthbar{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.nav{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px;line-height:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat .lbl{color:var(--muted);font-size:12px}
+.stat .val{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{--c:#888;border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip.on{background:var(--c);border-color:var(--c);color:#fff}
+.chip.on::before{background:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+label.inline{flex-direction:row;align-items:center;gap:8px}
+input[type=text],input[type=date],input:not([type]),select{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 9px;color:var(--ink);min-width:0}
+input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);border-color:var(--accent)}
+.amt{width:120px;text-align:right;font-variant-numeric:tabular-nums}
+.grow{flex:1}
+.seg{display:inline-flex;background:var(--soft);border-radius:7px;padding:2px}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:5px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-weight:600}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.ghost:hover,.nav:hover{background:var(--soft)}
+.icon{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:2px 6px;border-radius:5px}
+.icon:hover{background:var(--soft);color:var(--ink)}
+.muted{color:var(--muted)}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.day td{background:var(--soft);font-size:12px;color:var(--muted);font-weight:600;padding:4px 8px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.catrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 6px;border-radius:7px;cursor:pointer}
+.catrow:hover,.catrow.on{background:var(--soft)}
+.bar{grid-column:1/3;height:5px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:3px}
+.catrow .sub{grid-column:1/3;font-size:11px;color:var(--muted)}
+.fixed td{padding:4px 4px}
+.fixed input.name{width:100%}
+.sign{font-weight:700;width:14px;text-align:center}
+.empty{text-align:center;padding:40px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.settings{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:980px}
+.card{min-width:0}
+.report-tools{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.rep th,.rep td{padding:5px 8px}
+.rep tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.rep tr.sec td{font-weight:650;background:var(--soft)}
+.rep tr.gap td{border:0;height:10px;padding:0}
+.rep .rh{min-width:220px}
+#report h1{text-align:left;font-size:20px;margin-bottom:4px}
+#report h3{margin:22px 0 8px;font-size:14px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.sub{font-size:12px;line-height:1.3;margin-top:1px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.filebtn{flex-direction:row;cursor:pointer;color:var(--ink);font-size:14px}
+.filebtn input{display:none}
+details summary{cursor:pointer}
+@media (max-width:1000px){.cards{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .top{padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));gap:10px}
+  .brand{display:none}
+  nav{flex:1}
+  .tab{flex:1;padding:7px 4px}
+  main{padding:12px 12px calc(40px + env(safe-area-inset-bottom))}
+  h1{font-size:19px;min-width:0;flex:1}
+  .monthbar{gap:6px;margin-bottom:12px}
+  .nav{width:38px;height:38px;flex:none}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .card{padding:12px;border-radius:11px}
+  .stat .val{font-size:16px}
+  .grid,.col{gap:12px}
+  input[type=text],input[type=date],input:not([type]),select{font-size:16px;padding:8px 10px}
+  .row > label{flex:1 1 140px}
+  .row > label.inline{flex:0 1 auto}
+  .amt{width:100%;min-width:90px}
+  .fixed .amt{width:96px}
+  .chip{padding:7px 12px}
+  .primary,.ghost{padding:10px 14px}
+  .icon{padding:6px 8px}
+  .report-tools .primary,.report-tools .ghost{flex:1}
+  .rep .rh{min-width:170px}
+  .rep th,.rep td{font-size:12px}
+  td,th{padding:6px 5px}
+}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  html,body{background:#fff;color:#000;font-size:11px}
+  .top,.report-tools,.noprint{display:none!important}
+  main{padding:0;max-width:none}
+  .card{border:0;box-shadow:none;padding:0}
+  :root{--ink:#000;--muted:#555;--line:#ccc;--soft:#f0f0f0;--pos:#1f7a43;--neg:#b71c1c}
+  .scroll{overflow:visible}
+  .rep tr{break-inside:avoid}
+}
+</style>
+<script src="seed.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Contabilità</div>
+  <nav>
+    <button class="tab active" data-view="mese" onclick="setView('mese')">Mese</button>
+    <button class="tab" data-view="report" onclick="setView('report')">Report</button>
+    <button class="tab" data-view="impostazioni" onclick="setView('impostazioni')">Impostazioni</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+const LS = 'contabilita-dati';
+const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const GIORNI = ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
+const fmt = new Intl.NumberFormat('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur = v => '€ ' + fmt.format(v || 0);
+const money = (v,cur) => (cur === 'CHF' ? 'CHF ' : '€ ') + fmt.format(v || 0);
+const cls = v => v < -0.004 ? 'neg' : (v > 0.004 ? 'pos' : '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const clone = o => JSON.parse(JSON.stringify(o));
+const app = document.getElementById('app');
+const native = () => window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.app;
+
+// Accetta "1.234,50", "1234,5", "1234.5"
+function num(s){
+  s = String(s ?? '').trim().replace(/\s|€|CHF/g,'');
+  if (s.includes(',')) s = s.replace(/\./g,'').replace(',','.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,'');   // "6.000" = seimila
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : Math.round(n*100)/100;
+}
+function todayKey(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function todayISO(){ const d = new Date(); return todayKey() + '-' + String(d.getDate()).padStart(2,'0'); }
+function keyLabel(k){ const [y,m] = k.split('-'); return MESI[+m-1] + ' ' + y; }
+function shiftKey(k,d){ let [y,m] = k.split('-').map(Number); m += d; while(m>12){m-=12;y++} while(m<1){m+=12;y--} return y + '-' + String(m).padStart(2,'0'); }
+function dayLabel(iso){ const [y,m,d] = iso.split('-').map(Number); return GIORNI[new Date(y,m-1,d).getDay()] + ' ' + d + ' ' + MESI[m-1].toLowerCase(); }
+
+/* ---------- dati ---------- */
+let DB;
+function loadDB(){
+  let raw = null;
+  if (window.__SAVED_B64__) {
+    try { raw = new TextDecoder().decode(Uint8Array.from(atob(window.__SAVED_B64__), c => c.charCodeAt(0))); } catch(e) {}
+  } else if (!window.__NATIVE__) {
+    try { raw = localStorage.getItem(LS); } catch(e) {}
+  }
+  try { DB = raw ? JSON.parse(raw) : null; } catch(e) { DB = null; }
+  if (!DB || !DB.months) DB = clone(window.SEED);
+  migrate();
+  snapshot();
+}
+// v1 aveva categorie, voci fisse e impostazioni uniche: v2 le tiene per anno in DB.years
+function migrate(){
+  if (DB.years) return;
+  const ys = [...new Set(Object.keys(DB.months).map(k => k.slice(0,4)))].sort();
+  if (!ys.length) ys.push(String(new Date().getFullYear()));
+  DB.years = {};
+  ys.forEach((y, i) => DB.years[y] = {
+    startBalance: i === 0 ? (+DB.settings.startBalance || 0) : null,
+    defaultRate: DB.settings.defaultRate, realSalaryMonthly: DB.settings.realSalaryMonthly,
+    categories: clone(DB.categories), fixedTemplate: clone(DB.fixedTemplate)});
+  delete DB.categories; delete DB.fixedTemplate;
+  DB.settings = {}; DB.version = 2;
+}
+/* Ogni spesa, mese e anno porta "u" = ora dell'ultima modifica; le cancellazioni restano in
+   DB.deleted ("e:id", "m:2026-03", "y:2027" -> ora). Così l'unione tra Mac e iPhone sa cosa è più recente. */
+let SNAP = {};
+const recKeys = () => {
+  const out = {};
+  DB.expenses.forEach(e => out['e:' + e.id] = e);
+  Object.keys(DB.months).forEach(k => out['m:' + k] = DB.months[k]);
+  Object.keys(DB.years).forEach(k => out['y:' + k] = DB.years[k]);
+  return out;
+};
+const sig = o => JSON.stringify(o, (k, v) => k === 'u' ? undefined : v);
+function snapshot(){ SNAP = {}; const r = recKeys(); for (const k in r) SNAP[k] = sig(r[k]); }
+function stamp(){
+  const now = Date.now(), r = recKeys(); let changed = false;
+  DB.deleted = DB.deleted || {};
+  for (const k in r) if (SNAP[k] !== sig(r[k])) { r[k].u = now; delete DB.deleted[k]; changed = true; }
+  for (const k in SNAP) if (!(k in r)) { DB.deleted[k] = now; changed = true; }
+  if (changed) delete DB.blank;
+  snapshot();
+}
+function mergeDB(inc){
+  if (DB.blank) { DB = inc; delete DB.blank; return {nuove: inc.expenses.length, aggiornate: 0, rimosse: 0}; }
+  const del = Object.assign({}, inc.deleted || {});
+  for (const k in (DB.deleted || {})) del[k] = Math.max(del[k] || 0, DB.deleted[k]);
+  const newer = (a, b) => !a ? b : (!b ? a : ((b.u || 0) > (a.u || 0) ? b : a));
+  const alive = (key, rec) => !(del[key] >= (rec.u || 0));
+  const mine = {}; DB.expenses.forEach(e => mine[e.id] = e);
+  const ex = Object.assign({}, mine);
+  inc.expenses.forEach(e => ex[e.id] = newer(ex[e.id], e));
+  DB.expenses = Object.values(ex).filter(e => alive('e:' + e.id, e));
+  const st = {nuove: 0, aggiornate: 0, rimosse: 0}, kept = new Set();
+  DB.expenses.forEach(e => { kept.add(e.id); if (!mine[e.id]) st.nuove++; else if (e !== mine[e.id]) st.aggiornate++; });
+  for (const id in mine) if (!kept.has(id)) st.rimosse++;
+  for (const [field, pre] of [['months', 'm:'], ['years', 'y:']]) {
+    const all = Object.assign({}, DB[field]);
+    for (const k in inc[field]) all[k] = newer(all[k], inc[field][k]);
+    DB[field] = {};
+    for (const k in all) if (alive(pre + k, all[k])) DB[field][k] = all[k];
+  }
+  if (!Object.keys(DB.years).length) DB.years = inc.years;
+  DB.deleted = del;
+  return st;
+}
+function saveDB(){
+  stamp();
+  const s = JSON.stringify(DB);
+  if (native()) native().postMessage({action:'save', data:s});
+  else try { localStorage.setItem(LS, s); } catch(e) {}
+}
+
+/* ---------- configurazione per anno ---------- */
+function yearKeys(){ return Object.keys(DB.years).sort(); }
+// Anno configurato più vicino (precedente se esiste, altrimenti il primo)
+function nearestYear(y){ const ks = yearKeys(); let best = ks[0]; ks.forEach(k => { if (k <= y) best = k; }); return best; }
+function YC(y){ return DB.years[y] || DB.years[nearestYear(y)]; }
+function ensureYear(y){
+  if (!DB.years[y]) {
+    const src = YC(y);
+    DB.years[y] = {startBalance: null, defaultRate: src.defaultRate, realSalaryMonthly: src.realSalaryMonthly,
+                   categories: clone(src.categories), fixedTemplate: clone(src.fixedTemplate)};
+  }
+  return DB.years[y];
+}
+function catById(id, y = cur.slice(0,4)){ return YC(y).categories.find(c => c.id === id) || {id, name:id, kind:'spesa', color:'#888', pertinenza:true, budgetYear:0}; }
+function spendCats(y){ return YC(y).categories.filter(c => c.kind === 'spesa'); }
+function rateOf(k){ return (DB.months[k] && DB.months[k].rate) || YC(k.slice(0,4)).defaultRate; }
+function toEur(amount, cur, k){ return cur === 'CHF' ? amount * rateOf(k) : amount; }
+function ensureMonth(k){
+  const yc = ensureYear(k.slice(0,4));
+  if (!DB.months[k]) DB.months[k] = {rate: yc.defaultRate, adjustment: 0, fixed: clone(yc.fixedTemplate)};
+  return DB.months[k];
+}
+
+/* ---------- calcoli ---------- */
+function monthCalc(k){
+  const m = DB.months[k];
+  const r = {entFisse:0, uscFisse:0, uscFisseNonPert:0, spese:0, speseNonPert:0, entrateExtra:0, byCat:{}};
+  if (!m) return Object.assign(r, {disp:0, netto:0});
+  m.fixed.forEach(f => {
+    const v = toEur(+f.amount || 0, f.cur, k);
+    if (f.type === 'entrata') r.entFisse += v;
+    else { r.uscFisse += v; if (!f.pertinenza) r.uscFisseNonPert += v; }
+  });
+  DB.expenses.forEach(e => {
+    if (!e.date.startsWith(k)) return;
+    const c = catById(e.cat, k.slice(0,4)), v = toEur(e.amount, e.cur, k);
+    r.byCat[c.id] = (r.byCat[c.id] || 0) + v;
+    if (c.kind === 'entrata') r.entrateExtra += v;
+    else { r.spese += v; if (!c.pertinenza) r.speseNonPert += v; }
+  });
+  r.disp = r.entFisse - r.uscFisse;                 // TOT EURO DISP del foglio
+  r.netto = r.disp + r.entrateExtra - r.spese;      // disponibile - uscite mese
+  return r;
+}
+// Il saldo prosegue da un anno all'altro; un anno con saldo iniziale manuale riparte da quel valore
+function saldoChain(){
+  const out = {}; let s = 0, lastY = null;
+  Object.keys(DB.months).sort().forEach(k => {
+    const y = k.slice(0,4);
+    if (y !== lastY) { const sb = DB.years[y] && DB.years[y].startBalance; if (sb !== null && sb !== undefined) s = +sb; lastY = y; }
+    s += monthCalc(k).netto + (+DB.months[k].adjustment || 0); out[k] = s;
+  });
+  return out;
+}
+// Saldo all'ultimo mese registrato prima dell'anno y (cioè al 31 dicembre precedente)
+function inheritedBalance(y){
+  const ks = Object.keys(DB.months).filter(k => k < y).sort();
+  return ks.length ? saldoChain()[ks[ks.length-1]] : null;
+}
+function createYear(y, startCur){
+  const prev = nearestYear(y);
+  ensureYear(y);
+  if (startCur) ensureMonth(cur);
+  saveDB(); render();
+  toast(`Anno ${y} creato con le impostazioni del ${prev}`);
+}
+
+/* ---------- stato UI ---------- */
+let view = 'mese', cur = todayKey(), filterCat = null, editId = null;
+const form = {cat:null, cur:'EUR', date:null};
+
+function setView(v){
+  view = v;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  render();
+}
+function render(){
+  if (view === 'mese') renderMese();
+  else if (view === 'report') renderReport();
+  else renderSettings();
+}
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function go(d){ cur = shiftKey(cur, d); filterCat = null; cancelEdit(true); render(); }
+function goToday(){ cur = todayKey(); filterCat = null; cancelEdit(true); render(); }
+
+/* ---------- vista Mese ---------- */
+function renderMese(){
+  const k = cur, m = DB.months[k];
+  let h = `<div class="monthbar">
+    <button class="nav" onclick="go(-1)" title="Mese precedente">‹</button>
+    <h1>${keyLabel(k)}</h1>
+    <button class="nav" onclick="go(1)" title="Mese successivo">›</button>
+    <button class="ghost" onclick="goToday()">Oggi</button></div>`;
+  const y = k.slice(0,4);
+  if (!m && !DB.years[y]) {
+    const prev = nearestYear(y), sb = inheritedBalance(y);
+    app.innerHTML = h + `<div class="card empty"><h2>L'anno ${y} non è ancora stato creato</h2>
+      <p class="muted">Verranno copiate categorie, budget, voci fisse e impostazioni del ${prev}: potrai modificarle per il ${y} da Impostazioni senza toccare il ${prev}.<br>
+      Saldo iniziale: ${sb !== null ? 'quello al 31 dicembre ' + (y - 1) + ' (' + eur(sb) + ')' : 'da indicare in Impostazioni'}.</p>
+      <button class="primary" onclick="createYear('${y}', true)">Crea anno ${y} e inizia ${MESI[+k.slice(5)-1]}</button></div>`;
+    return;
+  }
+  if (!m) {
+    app.innerHTML = h + `<div class="card empty"><h2>Questo mese non è ancora iniziato</h2>
+      <p class="muted">Verranno copiate le voci fisse dal modello (Impostazioni), che potrai poi modificare per questo mese.</p>
+      <button class="primary" onclick="startMonth()">Inizia ${keyLabel(k)}</button></div>`;
+    return;
+  }
+  if (DB.blank) h += `<div class="card" style="margin-bottom:16px;border-color:var(--accent)"><b>Primo avvio:</b> per avere i tuoi dati, sul Mac vai in Impostazioni → <i>Esporta dati</i> e salva il file in iCloud Drive; poi qui apri Impostazioni → <i>Unisci da file</i>.</div>`;
+  const c = monthCalc(k), saldo = saldoChain()[k];
+  if (!form.date || !form.date.startsWith(k)) form.date = (k === todayKey()) ? todayISO() : k + '-01';
+
+  h += `<div class="cards">
+    ${stat('Entrate fisse', c.entFisse)}
+    ${stat('Uscite fisse', -c.uscFisse)}
+    ${stat('Disponibile', c.disp)}
+    ${stat('Spese variabili', -c.spese)}
+    ${stat('Risultato del mese', c.netto)}
+    ${stat('Saldo fine mese', saldo)}
+  </div>`;
+
+  // form
+  const cats = YC(cur.slice(0,4)).categories;
+  const editing = editId ? DB.expenses.find(e => e.id === editId) : null;
+  h += `<div class="grid"><div class="col">
+    <div class="card">
+      <h2>${editing ? 'Modifica movimento' : 'Nuova spesa'}</h2>
+      <div class="chips" id="chips">${cats.map(ct => `<button class="chip ${form.cat === ct.id ? 'on' : ''}" data-id="${ct.id}" style="--c:${ct.color}" onclick="pickCat('${ct.id}')">${esc(ct.name)}</button>`).join('')}</div>
+      <div class="row">
+        <label>Giorno<input type="date" id="f-date" value="${form.date}"></label>
+        <label>Importo<input id="f-amt" class="amt" inputmode="decimal" placeholder="0,00" value="${editing ? fmt.format(editing.amount) : ''}" onkeydown="if(event.key==='Enter')submitExp()"></label>
+        <div class="seg" id="f-cur"><button class="${form.cur==='EUR'?'on':''}" onclick="pickCur('EUR')">EUR</button><button class="${form.cur==='CHF'?'on':''}" onclick="pickCur('CHF')">CHF</button></div>
+        <label class="grow">Nota (facoltativa)<input id="f-note" value="${editing ? esc(editing.note) : ''}" onkeydown="if(event.key==='Enter')submitExp()"></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" onclick="submitExp()">${editing ? 'Salva modifiche' : 'Aggiungi'}</button>
+        ${editing ? '<button class="ghost" onclick="cancelEdit()">Annulla</button>' : ''}
+      </div>
+    </div>
+    <div class="card">${expList(k)}</div>
+  </div>
+  <div class="col">
+    <div class="card">${catPanel(k, c)}</div>
+    <div class="card">${fixedPanel(k, m)}</div>
+  </div></div>`;
+  app.innerHTML = h;
+}
+function stat(lbl, v){ return `<div class="card stat"><div class="lbl">${lbl}</div><div class="val ${cls(v)}">${eur(v)}</div></div>`; }
+
+function pickCat(id){
+  form.cat = id;
+  document.querySelectorAll('#chips .chip').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  document.getElementById('f-amt').focus();
+}
+function pickCur(c){
+  form.cur = c;
+  document.querySelectorAll('#f-cur button').forEach(b => b.classList.toggle('on', b.textContent === c));
+}
+function submitExp(){
+  const date = document.getElementById('f-date').value;
+  const amount = num(document.getElementById('f-amt').value);
+  const note = document.getElementById('f-note').value.trim();
+  if (!form.cat) return toast('Scegli una categoria');
+  if (!date) return toast('Indica il giorno');
+  if (!(amount > 0)) return toast('Inserisci un importo maggiore di zero');
+  const k = date.slice(0,7);
+  ensureMonth(k);
+  if (editId) {
+    Object.assign(DB.expenses.find(e => e.id === editId), {date, cat:form.cat, cur:form.cur, amount, note});
+    editId = null; toast('Movimento aggiornato');
+  } else {
+    DB.expenses.push({id:uid(), date, cat:form.cat, cur:form.cur, amount, note});
+    toast(k === cur ? 'Aggiunto: ' + money(amount, form.cur) + ' · ' + catById(form.cat, k.slice(0,4)).name : 'Aggiunto in ' + keyLabel(k));
+  }
+  form.date = date;
+  saveDB(); render();
+  const a = document.getElementById('f-amt'); if (a) a.focus();
+}
+function editExp(id){
+  const e = DB.expenses.find(x => x.id === id); if (!e) return;
+  editId = id; form.cat = e.cat; form.cur = e.cur; form.date = e.date;
+  render(); window.scrollTo({top:0, behavior:'smooth'});
+}
+function cancelEdit(silent){ editId = null; if (!silent) render(); }
+function delExp(id){
+  const e = DB.expenses.find(x => x.id === id); if (!e) return;
+  if (!confirm(`Eliminare ${money(e.amount, e.cur)} (${catById(e.cat, e.date.slice(0,4)).name}) del ${dayLabel(e.date)}?`)) return;
+  DB.expenses = DB.expenses.filter(x => x.id !== id);
+  if (editId === id) editId = null;
+  saveDB(); render();
+}
+function expList(k){
+  const list = DB.expenses.filter(e => e.date.startsWith(k) && (!filterCat || e.cat === filterCat))
+    .sort((a,b) => b.date.localeCompare(a.date));
+  let h = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Movimenti${filterCat ? ' · ' + esc(catById(filterCat).name) : ''}</h2>
+    ${filterCat ? '<button class="ghost" onclick="filterCat=null;render()">Mostra tutti</button>' : `<span class="muted">${list.length} movimenti</span>`}</div>`;
+  if (!list.length) return h + '<p class="muted">Nessun movimento.</p>';
+  h += '<table>';
+  let last = '';
+  list.forEach(e => {
+    if (e.date !== last) {
+      const dayTot = list.filter(x => x.date === e.date).reduce((s,x) => s + (catById(x.cat).kind === 'entrata' ? -1 : 1) * toEur(x.amount, x.cur, k), 0);
+      h += `<tr class="day"><td>${dayLabel(e.date)}</td><td class="num">${eur(dayTot)}</td><td></td></tr>`;
+      last = e.date;
+    }
+    const c = catById(e.cat), inc = c.kind === 'entrata';
+    h += `<tr><td><span class="dot" style="background:${c.color}"></span>${esc(c.name)}${e.note ? `<div class="sub muted">${esc(e.note)}</div>` : ''}</td>
+      <td class="num ${inc ? 'pos' : ''}">${inc ? '+ ' : ''}${eur(toEur(e.amount, e.cur, k))}${e.cur === 'CHF' ? `<div class="sub muted">${money(e.amount,'CHF')}</div>` : ''}</td>
+      <td class="num" style="width:64px"><button class="icon" title="Modifica" onclick="editExp('${e.id}')">✎</button><button class="icon" title="Elimina" onclick="delExp('${e.id}')">✕</button></td></tr>`;
+  });
+  return h + '</table>';
+}
+function catPanel(k, c){
+  let h = '<h2>Spese per categoria</h2>';
+  YC(k.slice(0,4)).categories.forEach(ct => {
+    const v = c.byCat[ct.id] || 0, bm = (+ct.budgetYear || 0) / 12;
+    const pct = bm > 0 ? Math.min(100, v / bm * 100) : 0;
+    h += `<div class="catrow ${filterCat === ct.id ? 'on' : ''}" onclick="filterCat=(filterCat==='${ct.id}'?null:'${ct.id}');render()">
+      <div><span class="dot" style="background:${ct.color}"></span>${esc(ct.name)}</div>
+      <div class="num ${ct.kind === 'entrata' && v ? 'pos' : ''}">${eur(v)}</div>
+      ${bm > 0 ? `<div class="bar"><i style="width:${pct}%;background:${v > bm ? 'var(--neg)' : ct.color}"></i></div>
+      <div class="sub">budget mensile ${eur(bm)} · ${v > bm ? '<span class="neg">superato di ' + eur(v - bm) + '</span>' : 'restano ' + eur(bm - v)}</div>` : ''}
+    </div>`;
+  });
+  return h + '<p class="note">Clicca una categoria per filtrare i movimenti.</p>';
+}
+function fixedPanel(k, m){
+  let h = `<h2>Entrate e spese fisse del mese</h2><table class="fixed">`;
+  m.fixed.forEach((f, i) => {
+    h += `<tr>
+      <td class="sign ${f.type === 'entrata' ? 'pos' : 'neg'}" title="${f.type}">${f.type === 'entrata' ? '+' : '−'}</td>
+      <td><input class="name" value="${esc(f.name)}" onchange="setFixed(${i},'name',this.value)"></td>
+      <td><select onchange="setFixed(${i},'cur',this.value)"><option ${f.cur==='EUR'?'selected':''}>EUR</option><option ${f.cur==='CHF'?'selected':''}>CHF</option></select></td>
+      <td><input class="amt" inputmode="decimal" value="${fmt.format(+f.amount || 0)}" onchange="setFixed(${i},'amount',this.value)"></td>
+      <td><button class="icon" title="Rimuovi dal mese" onclick="delFixed(${i})">✕</button></td></tr>`;
+  });
+  h += `</table>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" onclick="addFixed('uscita')">+ Spesa fissa</button>
+      <button class="ghost" onclick="addFixed('entrata')">+ Entrata</button>
+      <button class="ghost" onclick="resetFixed()">Ricopia dal modello</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <label>Cambio EUR/CHF<input class="amt" inputmode="decimal" value="${String(m.rate).replace('.',',')}" onchange="setMonth('rate',this.value)"></label>
+      <label>Rettifica saldo (€)<input class="amt" inputmode="decimal" value="${fmt.format(+m.adjustment || 0)}" onchange="setMonth('adjustment',this.value)"></label>
+    </div>
+    <p class="note">Gli importi in CHF vengono convertiti in euro con il cambio del mese (1 CHF = ${String(m.rate).replace('.',',')} €). La rettifica serve per allineare il saldo al conto reale (es. bonifici o premi).</p>
+    <p class="noprint" style="margin-top:12px"><button class="icon" style="color:var(--neg)" onclick="deleteMonth()">Elimina questo mese…</button></p>`;
+  return h;
+}
+function setFixed(i, field, value){
+  const f = DB.months[cur].fixed[i];
+  f[field] = field === 'amount' ? num(value) : value;
+  saveDB(); render();
+}
+function addFixed(type){
+  DB.months[cur].fixed.push({id:uid(), name: type === 'entrata' ? 'Nuova entrata' : 'Nuova spesa fissa', type, cur:'EUR', amount:0, pertinenza:true});
+  saveDB(); render();
+}
+function delFixed(i){
+  const f = DB.months[cur].fixed[i];
+  if (!confirm(`Rimuovere "${f.name}" da ${keyLabel(cur)}?`)) return;
+  DB.months[cur].fixed.splice(i, 1); saveDB(); render();
+}
+function resetFixed(){
+  if (!confirm('Sostituire le voci fisse di questo mese con quelle del modello?')) return;
+  DB.months[cur].fixed = clone(YC(cur.slice(0,4)).fixedTemplate); saveDB(); render();
+}
+function setMonth(field, value){
+  const v = num(value);
+  if (field === 'rate' && !(v > 0)) { toast('Cambio non valido'); return render(); }
+  DB.months[cur][field] = v; saveDB(); render();
+}
+function startMonth(){ ensureMonth(cur); saveDB(); render(); }
+function deleteMonth(){
+  const n = DB.expenses.filter(e => e.date.startsWith(cur)).length;
+  if (!confirm(`Eliminare ${keyLabel(cur)} con le sue voci fisse${n ? ' e ' + n + ' movimenti' : ''}? L'operazione non si può annullare.`)) return;
+  delete DB.months[cur];
+  DB.expenses = DB.expenses.filter(e => !e.date.startsWith(cur));
+  saveDB(); render();
+}
+
+/* ---------- Report ---------- */
+let repYear = null;
+function years(){
+  const ys = new Set([...Object.keys(DB.months).map(k => k.slice(0,4)), ...yearKeys()]);
+  return [...ys].sort();
+}
+function semester(year, s){
+  const keys = [];
+  for (let i = 1; i <= 6; i++) { const k = year + '-' + String(i + (s - 1) * 6).padStart(2,'0'); if (DB.months[k]) keys.push(k); }
+  const t = {n:keys.length, byCat:{}, spese:0, entrateExtra:0, disp:0, entFisse:0, uscFisse:0, nonPert:0};
+  keys.forEach(k => {
+    const c = monthCalc(k);
+    for (const id in c.byCat) t.byCat[id] = (t.byCat[id] || 0) + c.byCat[id];
+    t.spese += c.spese; t.entrateExtra += c.entrateExtra; t.disp += c.disp;
+    t.entFisse += c.entFisse; t.uscFisse += c.uscFisse; t.nonPert += c.uscFisseNonPert + c.speseNonPert;
+  });
+  const real = (+YC(year).realSalaryMonthly || 0) * t.n;
+  t.differenza = t.disp + t.entrateExtra - t.spese;
+  t.totSpese = t.uscFisse + t.spese;
+  t.stipMenoSpese = t.entFisse - t.totSpese;
+  t.stipReale = real;
+  t.risparmioReale = real - t.totSpese;
+  t.pertinenza = t.totSpese - t.nonPert;
+  return t;
+}
+function reportData(year){
+  const s1 = semester(year,1), s2 = semester(year,2);
+  const avg = (v,n) => n ? v / n : null;
+  const rows = [];
+  const line = (label, get, opt = {}) => {
+    const a = get(s1), b = get(s2);
+    rows.push({label, a, am: avg(a, s1.n), b, bm: avg(b, s2.n), y: a + b, budget: opt.budget ?? null, diff: opt.budget ? opt.budget - (a + b) : null, cls: opt.cls || ''});
+  };
+  rows.push({sec:'Spese variabili per categoria'});
+  spendCats(year).forEach(c => line(c.name, s => s.byCat[c.id] || 0, {budget: +c.budgetYear || null}));
+  const totBudget = spendCats(year).reduce((s,c) => s + (+c.budgetYear || 0), 0);
+  line('TOT spese variabili', s => s.spese, {budget: totBudget || null, cls:'tot'});
+  YC(year).categories.filter(c => c.kind === 'entrata').forEach(c => line(c.name, s => s.byCat[c.id] || 0));
+  rows.push({gap:1});
+  rows.push({sec:'Riepilogo'});
+  line('Disponibile (entrate fisse − spese fisse)', s => s.disp);
+  line('Differenza (disponibile + entrate extra − spese variabili)', s => s.differenza);
+  line('Totale spese (fisse + variabili)', s => s.totSpese);
+  line('Totale stipendio (entrate fisse)', s => s.entFisse);
+  line('Stipendio − totale spese', s => s.stipMenoSpese);
+  line('Stipendio reale', s => s.stipReale);
+  line('Risparmio reale (stipendio reale − totale spese)', s => s.risparmioReale);
+  line('Spese reali di pertinenza', s => s.pertinenza);
+  return {s1, s2, rows};
+}
+function renderReport(){
+  const ys = years();
+  if (!repYear || !ys.includes(repYear)) repYear = ys.includes(cur.slice(0,4)) ? cur.slice(0,4) : ys[ys.length-1];
+  app.innerHTML = `<div class="report-tools">
+      <label class="inline">Anno <select onchange="repYear=this.value;render()">${ys.map(y => `<option ${y===repYear?'selected':''}>${y}</option>`).join('')}</select></label>
+      <span class="grow"></span>
+      <button class="ghost" onclick="exportCSV()">Esporta CSV</button>
+      <button class="primary" onclick="printReport()">Stampa / PDF</button>
+    </div>
+    <div class="card" id="report">${reportHTML(repYear)}</div>`;
+}
+function reportHTML(year){
+  const {s1, s2, rows} = reportData(year);
+  const f = v => v === null || v === undefined ? '' : eur(v);
+  let h = `<h1>Riassunto Annuale per Semestre · ${year}</h1>
+    <div class="muted">1° semestre: ${s1.n} mesi registrati · 2° semestre: ${s2.n} mesi registrati · importi in euro (CHF convertiti al cambio di ciascun mese)</div>
+    <div class="scroll"><table class="rep" style="margin-top:14px"><thead><tr>
+      <th class="rh"></th><th class="num">1° semestre</th><th class="num">Media mese</th><th class="num">2° semestre</th><th class="num">Media mese</th><th class="num">Totale anno</th><th class="num">Budget anno</th><th class="num">Differenza budget</th>
+    </tr></thead><tbody>`;
+  rows.forEach(r => {
+    if (r.gap) { h += '<tr class="gap"><td colspan="8"></td></tr>'; return; }
+    if (r.sec) { h += `<tr class="sec"><td colspan="8">${r.sec}</td></tr>`; return; }
+    h += `<tr class="${r.cls}"><td>${esc(r.label)}</td>
+      <td class="num">${f(r.a)}</td><td class="num muted">${f(r.am)}</td>
+      <td class="num">${f(r.b)}</td><td class="num muted">${f(r.bm)}</td>
+      <td class="num">${f(r.y)}</td><td class="num muted">${f(r.budget)}</td>
+      <td class="num ${r.diff !== null ? cls(r.diff) : ''}">${f(r.diff)}</td></tr>`;
+  });
+  h += '</tbody></table></div>';
+
+  // dettaglio mensile
+  const keys = Object.keys(DB.months).filter(k => k.startsWith(year)).sort(), saldi = saldoChain();
+  if (keys.length) {
+    const cs = YC(year).categories;
+    h += `<h3>Dettaglio mensile</h3><div class="scroll"><table class="rep"><thead><tr><th>Mese</th>${cs.map(c => `<th class="num">${esc(c.name)}</th>`).join('')}<th class="num">Spese var.</th><th class="num">Disponibile</th><th class="num">Risultato</th><th class="num">Saldo</th></tr></thead><tbody>`;
+    keys.forEach(k => {
+      const c = monthCalc(k);
+      h += `<tr><td>${MESI[+k.slice(5)-1]}</td>${cs.map(ct => `<td class="num">${c.byCat[ct.id] ? fmt.format(c.byCat[ct.id]) : '<span class="muted">–</span>'}</td>`).join('')}
+        <td class="num">${fmt.format(c.spese)}</td><td class="num">${fmt.format(c.disp)}</td><td class="num ${cls(c.netto)}">${fmt.format(c.netto)}</td><td class="num">${fmt.format(saldi[k])}</td></tr>`;
+    });
+    h += '</tbody></table></div>';
+  }
+  h += `<p class="note">Stipendio reale: ${eur(YC(year).realSalaryMonthly)} al mese (Impostazioni ${year}). Le spese reali di pertinenza escludono le categorie e le voci fisse non marcate “di pertinenza” (per default: Casa, Assicurazioni, 3° Pilastro). Report generato il ${new Date().toLocaleDateString('it-IT')}.</p>`;
+  return h;
+}
+function printReport(){
+  if (native()) native().postMessage({action:'print'});
+  else window.print();
+}
+function exportCSV(){
+  const {rows} = reportData(repYear);
+  const n = v => v === null || v === undefined ? '' : fmt.format(v).replace(/\./g,'');
+  const q = s => '"' + String(s).replace(/"/g,'""') + '"';
+  const lines = [['', '1° semestre','Media','2° semestre','Media','Totale anno','Budget anno','Differenza budget'].map(q).join(';')];
+  rows.forEach(r => {
+    if (r.gap) lines.push('');
+    else if (r.sec) lines.push(q(r.sec));
+    else lines.push([q(r.label), n(r.a), n(r.am), n(r.b), n(r.bm), n(r.y), n(r.budget), n(r.diff)].join(';'));
+  });
+  lines.push('', q('Dettaglio mensile'));
+  const cs = YC(repYear).categories;
+  lines.push([q('Mese'), ...cs.map(c => q(c.name)), q('Spese variabili'), q('Disponibile'), q('Risultato'), q('Saldo')].join(';'));
+  const saldi = saldoChain();
+  Object.keys(DB.months).filter(k => k.startsWith(repYear)).sort().forEach(k => {
+    const c = monthCalc(k);
+    lines.push([q(keyLabel(k)), ...cs.map(ct => n(c.byCat[ct.id] || 0)), n(c.spese), n(c.disp), n(c.netto), n(saldi[k])].join(';'));
+  });
+  saveFile(`Riassunto ${repYear}.csv`, '﻿' + lines.join('\n'));
+}
+async function saveFile(name, content){
+  if (native()) return native().postMessage({action:'export', name, content});
+  const type = name.endsWith('.json') ? 'application/json' : 'text/csv';
+  try {
+    const f = new File([content], name, {type});
+    if (navigator.canShare && navigator.canShare({files:[f]}) && /iPhone|iPad|iPod/.test(navigator.userAgent)) { await navigator.share({files:[f]}); return; }
+  } catch(e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Impostazioni ---------- */
+function renderSettings(){
+  if (!setYear || !DB.years[setYear]) setYear = DB.years[cur.slice(0,4)] ? cur.slice(0,4) : yearKeys()[yearKeys().length-1];
+  const y = setYear, s = YC(y), ks = yearKeys(), next = String(+ks[ks.length-1] + 1);
+  const inh = inheritedBalance(y), inherits = s.startBalance === null || s.startBalance === undefined;
+  const nMonths = Object.keys(DB.months).filter(k => k.startsWith(y)).length;
+  let h = `<div class="settings">
+  <div class="card"><div class="row" style="align-items:center">
+    <label class="inline" style="font-size:14px;color:var(--ink)"><b>Impostazioni dell'anno</b>
+      <select onchange="setYear=this.value;render()">${ks.map(k => `<option ${k===y?'selected':''}>${k}</option>`).join('')}</select></label>
+    <span class="grow"></span>
+    ${nMonths ? '' : `<button class="ghost" style="color:var(--neg)" onclick="deleteYear('${y}')">Elimina anno ${y}</button>`}
+    <button class="primary" onclick="newYear('${next}')">+ Nuovo anno ${next}</button>
+  </div>
+  <p class="note">Categorie, budget, voci fisse e impostazioni valgono solo per l'anno scelto: un anno nuovo le copia dall'anno precedente e poi si modificano in modo indipendente.</p></div>
+
+  <div class="card"><h2>Generali ${y}</h2>
+    <div class="row" style="margin-bottom:12px">
+      <label class="inline" style="font-size:14px;color:var(--ink)"><input type="checkbox" ${inherits ? 'checked' : ''} onchange="setInherit(this.checked)">
+        Saldo iniziale ereditato dal 31 dicembre ${y - 1}${inh !== null ? ' (' + eur(inh) + ')' : ' (nessun mese precedente: € 0,00)'}</label>
+      ${inherits ? '' : `<label class="inline">oppure saldo iniziale €<input class="amt" inputmode="decimal" value="${fmt.format(+s.startBalance || 0)}" onchange="setSetting('startBalance',this.value)"></label>`}
+    </div>
+    <div class="row">
+    <label>Cambio EUR/CHF per i nuovi mesi<input class="amt" inputmode="decimal" value="${String(s.defaultRate).replace('.',',')}" onchange="setSetting('defaultRate',this.value)"></label>
+    <label>Stipendio reale mensile €<input class="amt" inputmode="decimal" value="${fmt.format(s.realSalaryMonthly)}" onchange="setSetting('realSalaryMonthly',this.value)"></label>
+  </div></div>
+
+  <div class="card"><h2>Categorie ${y}</h2><div class="scroll"><table>
+    <tr><th>Colore</th><th>Nome</th><th>Tipo</th><th class="num">Budget annuo €</th><th>Di pertinenza</th><th class="num">Movimenti</th><th></th></tr>
+    ${s.categories.map((c,i) => {
+      const used = DB.expenses.filter(e => e.cat === c.id && e.date.startsWith(y)).length;
+      return `<tr>
+      <td><input type="color" value="${c.color}" onchange="setCat(${i},'color',this.value)" style="width:34px;height:26px;border:0;background:none;padding:0"></td>
+      <td><input value="${esc(c.name)}" onchange="setCat(${i},'name',this.value)"></td>
+      <td><select onchange="setCat(${i},'kind',this.value)"><option value="spesa" ${c.kind==='spesa'?'selected':''}>Spesa</option><option value="entrata" ${c.kind==='entrata'?'selected':''}>Entrata extra</option></select></td>
+      <td class="num"><input class="amt" inputmode="decimal" value="${fmt.format(+c.budgetYear || 0)}" onchange="setCat(${i},'budgetYear',this.value)"></td>
+      <td><input type="checkbox" ${c.pertinenza ? 'checked' : ''} onchange="setCat(${i},'pertinenza',this.checked)"></td>
+      <td class="num muted">${used}</td>
+      <td class="num">${used ? '' : `<button class="icon" onclick="delCat(${i})">✕</button>`}</td></tr>`;}).join('')}
+  </table></div><div class="row" style="margin-top:10px"><button class="ghost" onclick="addCat()">+ Categoria</button></div>
+  <p class="note">Il budget annuo diviso 12 è il budget mensile mostrato nella vista Mese. Una categoria con movimenti nell'anno non si può eliminare (puoi rinominarla).</p></div>
+
+  <div class="card"><h2>Modello voci fisse ${y}</h2><p class="muted" style="margin-top:-6px">Vengono copiate in ogni nuovo mese del ${y}; poi si modificano mese per mese.</p><div class="scroll"><table>
+    <tr><th>Nome</th><th>Tipo</th><th>Valuta</th><th class="num">Importo</th><th>Di pertinenza</th><th></th></tr>
+    ${s.fixedTemplate.map((f,i) => `<tr>
+      <td><input value="${esc(f.name)}" onchange="setTpl(${i},'name',this.value)"></td>
+      <td><select onchange="setTpl(${i},'type',this.value)"><option value="entrata" ${f.type==='entrata'?'selected':''}>Entrata</option><option value="uscita" ${f.type==='uscita'?'selected':''}>Spesa fissa</option></select></td>
+      <td><select onchange="setTpl(${i},'cur',this.value)"><option ${f.cur==='EUR'?'selected':''}>EUR</option><option ${f.cur==='CHF'?'selected':''}>CHF</option></select></td>
+      <td class="num"><input class="amt" inputmode="decimal" value="${fmt.format(+f.amount || 0)}" onchange="setTpl(${i},'amount',this.value)"></td>
+      <td><input type="checkbox" ${f.pertinenza ? 'checked' : ''} onchange="setTpl(${i},'pertinenza',this.checked)"></td>
+      <td><button class="icon" onclick="delTpl(${i})">✕</button></td></tr>`).join('')}
+  </table></div><div class="row" style="margin-top:10px"><button class="ghost" onclick="addTpl()">+ Voce</button></div></div>
+
+  <div class="card"><h2>Backup dei dati</h2>
+    <div class="row"><button class="primary" onclick="exportJSON()">Esporta dati…</button>
+    <label class="ghost filebtn">Unisci da file…<input type="file" accept=".json,application/json" onchange="importJSON(this,'merge')"></label></div>
+    <p class="note"><b>Per passare i dati tra Mac e iPhone:</b> sul dispositivo dove hai lavorato premi <i>Esporta dati</i> e salva il file in iCloud Drive; sull'altro premi <i>Unisci da file</i>.
+    L'unione aggiunge le spese nuove, tiene la versione più recente di quelle modificate e applica le cancellazioni: non si perde nulla e l'ordine non conta.</p>
+    <details class="note"><summary>Altre operazioni</summary><div class="row" style="margin-top:8px">
+      <label class="ghost filebtn">Sostituisci tutto con un file…<input type="file" accept=".json,application/json" onchange="importJSON(this,'replace')"></label>
+      ${window.SEED && window.SEED.expenses.length ? '<button class="ghost" onclick="resetSeed()">Ripristina dati dal file Numbers</button>' : ''}</div></details>
+    <p class="note">I dati vengono salvati automaticamente a ogni modifica${native() ? '' : ' (in questo browser)'}.</p>
+  </div></div>`;
+  app.innerHTML = h;
+}
+let setYear = null;
+const SY = () => DB.years[setYear];
+function setSetting(k, v){ SY()[k] = num(v); saveDB(); render(); }
+function setInherit(on){
+  SY().startBalance = on ? null : (inheritedBalance(setYear) ?? 0);
+  saveDB(); render();
+}
+function newYear(y){
+  if (!confirm(`Creare l'anno ${y}? Verranno copiate categorie, budget, voci fisse e impostazioni del ${nearestYear(y)}, e il saldo iniziale sarà quello al 31 dicembre ${y - 1}.`)) return;
+  ensureYear(y); setYear = y; saveDB(); render();
+  toast(`Anno ${y} creato: ora puoi modificarne le impostazioni`);
+}
+function deleteYear(y){
+  if (yearKeys().length < 2) return toast('Deve esistere almeno un anno');
+  if (!confirm(`Eliminare le impostazioni dell'anno ${y}?`)) return;
+  delete DB.years[y]; setYear = null; saveDB(); render();
+}
+function setCat(i, k, v){ SY().categories[i][k] = k === 'budgetYear' ? num(v) : v; saveDB(); render(); }
+function addCat(){ SY().categories.push({id:uid(), name:'Nuova categoria', kind:'spesa', budgetYear:0, pertinenza:true, color:'#888888'}); saveDB(); render(); }
+function delCat(i){ if (!confirm(`Eliminare la categoria "${SY().categories[i].name}" dal ${setYear}?`)) return; SY().categories.splice(i,1); saveDB(); render(); }
+function setTpl(i, k, v){ SY().fixedTemplate[i][k] = k === 'amount' ? num(v) : v; saveDB(); render(); }
+function addTpl(){ SY().fixedTemplate.push({id:uid(), name:'Nuova voce', type:'uscita', cur:'EUR', amount:0, pertinenza:true}); saveDB(); render(); }
+function delTpl(i){ if (!confirm(`Eliminare "${SY().fixedTemplate[i].name}" dal modello ${setYear}? I mesi già creati non cambiano.`)) return; SY().fixedTemplate.splice(i,1); saveDB(); render(); }
+function exportJSON(){
+  const d = new Date(), p = n => String(n).padStart(2,'0');
+  saveFile(`Contabilita ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.json`, JSON.stringify(DB));
+}
+function importJSON(input, mode){
+  const file = input.files[0]; input.value = ''; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let d;
+    try {
+      d = JSON.parse(r.result);
+      if (!d.months || !d.expenses || !(d.categories || d.years)) throw new Error();
+    } catch(e) { return alert('Il file non è un backup valido.'); }
+    const local = DB; DB = d; migrate(); const inc = DB; DB = local;
+    if (mode === 'replace') {
+      if (!confirm('Sostituire TUTTI i dati attuali con quelli del file? Le modifiche non presenti nel file andranno perse.')) return;
+      DB = inc; delete DB.blank; snapshot(); saveDB(); render(); toast('Dati sostituiti');
+      return;
+    }
+    const st = mergeDB(inc);
+    snapshot(); saveDB(); render();
+    alert(`Unione completata.\nSpese nuove: ${st.nuove}\nSpese aggiornate: ${st.aggiornate}\nSpese rimosse: ${st.rimosse}`);
+  };
+  r.readAsText(file);
+}
+function resetSeed(){
+  if (!confirm('Sostituire tutti i dati attuali con quelli importati dal file Numbers 2026? Le modifiche fatte nell\'app andranno perse.')) return;
+  DB = clone(window.SEED); migrate(); delete DB.blank; saveDB(); render(); toast('Dati ripristinati');
+}
+
+loadDB();
+render();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!native() && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>
