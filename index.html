@@ -89,6 +89,14 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 .rep tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .rep tr.sec td{font-weight:650;background:var(--soft)}
 .rep tr.gap td{border:0;height:10px;padding:0}
+.rep tr.sign td{font-weight:700}
+.mpick{min-width:130px}
+.mpick summary{white-space:nowrap;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.mpick-box{margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.mpick-box label{display:flex;flex-direction:row;align-items:center;gap:5px;margin:0;color:var(--ink);font-size:13px;white-space:nowrap}
+.mpick-box .all{font-weight:600;margin-bottom:6px}
+.mpick-grid{display:grid;grid-template-columns:repeat(3,auto);gap:4px 12px}
+.rep td.pos,.rep td.neg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rep .rh{min-width:220px}
 #report h1{text-align:left;font-size:20px;margin-bottom:4px}
 #report h3{margin:22px 0 8px;font-size:14px}
@@ -272,9 +280,15 @@ function catById(id, y = cur.slice(0,4)){ return YC(y).categories.find(c => c.id
 function spendCats(y){ return YC(y).categories.filter(c => c.kind === 'spesa'); }
 function rateOf(k){ return (DB.months[k] && DB.months[k].rate) || YC(k.slice(0,4)).defaultRate; }
 function toEur(amount, cur, k){ return cur === 'CHF' ? amount * rateOf(k) : amount; }
+// voci del modello che valgono per il mese k (months assente = tutti i mesi)
+function tplFor(k){
+  const m = +k.slice(5);
+  return clone(YC(k.slice(0,4)).fixedTemplate.filter(f => !Array.isArray(f.months) || f.months.includes(m)))
+    .map(f => { delete f.months; return f; });
+}
 function ensureMonth(k){
   const yc = ensureYear(k.slice(0,4));
-  if (!DB.months[k]) DB.months[k] = {rate: yc.defaultRate, adjustment: 0, fixed: clone(yc.fixedTemplate)};
+  if (!DB.months[k]) DB.months[k] = {rate: yc.defaultRate, adjustment: 0, fixed: tplFor(k)};
   return DB.months[k];
 }
 
@@ -524,7 +538,7 @@ function delFixed(i){
 }
 function resetFixed(){
   if (!confirm('Sostituire le voci fisse di questo mese con quelle del modello?')) return;
-  DB.months[cur].fixed = clone(YC(cur.slice(0,4)).fixedTemplate); saveDB(); render();
+  DB.months[cur].fixed = tplFor(cur); saveDB(); render();
 }
 function setMonth(field, value){
   const v = num(value);
@@ -571,7 +585,7 @@ function reportData(year){
   const rows = [];
   const line = (label, get, opt = {}) => {
     const a = get(s1), b = get(s2);
-    rows.push({label, a, am: avg(a, s1.n), b, bm: avg(b, s2.n), y: a + b, budget: opt.budget ?? null, diff: opt.budget ? opt.budget - (a + b) : null, cls: opt.cls || ''});
+    rows.push({label, a, am: avg(a, s1.n), b, bm: avg(b, s2.n), y: a + b, budget: opt.budget ?? null, diff: opt.budget ? opt.budget - (a + b) : null, cls: opt.cls || '', sign: !!opt.sign});
   };
   rows.push({sec:'Spese variabili per categoria'});
   spendCats(year).forEach(c => line(c.name, s => s.byCat[c.id] || 0, {budget: +c.budgetYear || null}));
@@ -581,12 +595,12 @@ function reportData(year){
   rows.push({gap:1});
   rows.push({sec:'Riepilogo'});
   line('Disponibile (entrate fisse − spese fisse)', s => s.disp);
-  line('Differenza (disponibile + entrate extra − spese variabili)', s => s.differenza);
+  line('Differenza (disponibile + entrate extra − spese variabili)', s => s.differenza, {sign:true});
   line('Totale spese (fisse + variabili)', s => s.totSpese);
   line('Totale stipendio (entrate fisse)', s => s.entFisse);
-  line('Stipendio − totale spese', s => s.stipMenoSpese);
+  line('Stipendio − totale spese', s => s.stipMenoSpese, {sign:true});
   line('Stipendio reale', s => s.stipReale);
-  line('Risparmio reale (stipendio reale − totale spese)', s => s.risparmioReale);
+  line('Risparmio reale (stipendio reale − totale spese)', s => s.risparmioReale, {sign:true});
   line('Spese reali di pertinenza', s => s.pertinenza);
   return {s1, s2, rows};
 }
@@ -612,10 +626,12 @@ function reportHTML(year){
   rows.forEach(r => {
     if (r.gap) { h += '<tr class="gap"><td colspan="8"></td></tr>'; return; }
     if (r.sec) { h += `<tr class="sec"><td colspan="8">${r.sec}</td></tr>`; return; }
-    h += `<tr class="${r.cls}"><td>${esc(r.label)}</td>
-      <td class="num">${f(r.a)}</td><td class="num muted">${f(r.am)}</td>
-      <td class="num">${f(r.b)}</td><td class="num muted">${f(r.bm)}</td>
-      <td class="num">${f(r.y)}</td><td class="num muted">${f(r.budget)}</td>
+    const sc = v => r.sign && v !== null && v !== undefined ? cls(v) : '';
+    const mt = v => sc(v) || 'muted';
+    h += `<tr class="${r.cls}${r.sign ? ' sign' : ''}"><td>${esc(r.label)}</td>
+      <td class="num ${sc(r.a)}">${f(r.a)}</td><td class="num ${mt(r.am)}">${f(r.am)}</td>
+      <td class="num ${sc(r.b)}">${f(r.b)}</td><td class="num ${mt(r.bm)}">${f(r.bm)}</td>
+      <td class="num ${sc(r.y)}">${f(r.y)}</td><td class="num muted">${f(r.budget)}</td>
       <td class="num ${r.diff !== null ? cls(r.diff) : ''}">${f(r.diff)}</td></tr>`;
   });
   h += '</tbody></table></div>';
@@ -680,7 +696,7 @@ function renderSettings(){
   let h = `<div class="settings">
   <div class="card"><div class="row" style="align-items:center">
     <label class="inline" style="font-size:14px;color:var(--ink)"><b>Impostazioni dell'anno</b>
-      <select onchange="setYear=this.value;render()">${ks.map(k => `<option ${k===y?'selected':''}>${k}</option>`).join('')}</select></label>
+      <select onchange="setYear=this.value;openTpl=null;render()">${ks.map(k => `<option ${k===y?'selected':''}>${k}</option>`).join('')}</select></label>
     <span class="grow"></span>
     ${nMonths ? '' : `<button class="ghost" style="color:var(--neg)" onclick="deleteYear('${y}')">Elimina anno ${y}</button>`}
     <button class="primary" onclick="newYear('${next}')">+ Nuovo anno ${next}</button>
@@ -713,16 +729,20 @@ function renderSettings(){
   </table></div><div class="row" style="margin-top:10px"><button class="ghost" onclick="addCat()">+ Categoria</button></div>
   <p class="note">Il budget annuo diviso 12 è il budget mensile mostrato nella vista Mese. Una categoria con movimenti nell'anno non si può eliminare (puoi rinominarla).</p></div>
 
-  <div class="card"><h2>Modello voci fisse ${y}</h2><p class="muted" style="margin-top:-6px">Vengono copiate in ogni nuovo mese del ${y}; poi si modificano mese per mese.</p><div class="scroll"><table>
-    <tr><th>Nome</th><th>Tipo</th><th>Valuta</th><th class="num">Importo</th><th>Di pertinenza</th><th></th></tr>
+  <div class="card"><h2>Modello voci fisse ${y}</h2><p class="muted" style="margin-top:-6px">Vengono copiate nei nuovi mesi del ${y} indicati nella colonna Mesi; poi si modificano mese per mese.</p><div class="scroll"><table>
+    <tr><th>Nome</th><th>Tipo</th><th>Valuta</th><th class="num">Importo</th><th>Mesi</th><th>Di pertinenza</th><th></th></tr>
     ${s.fixedTemplate.map((f,i) => `<tr>
       <td><input value="${esc(f.name)}" onchange="setTpl(${i},'name',this.value)"></td>
       <td><select onchange="setTpl(${i},'type',this.value)"><option value="entrata" ${f.type==='entrata'?'selected':''}>Entrata</option><option value="uscita" ${f.type==='uscita'?'selected':''}>Spesa fissa</option></select></td>
       <td><select onchange="setTpl(${i},'cur',this.value)"><option ${f.cur==='EUR'?'selected':''}>EUR</option><option ${f.cur==='CHF'?'selected':''}>CHF</option></select></td>
       <td class="num"><input class="amt" inputmode="decimal" value="${fmt.format(+f.amount || 0)}" onchange="setTpl(${i},'amount',this.value)"></td>
+      <td>${monthPicker(f, i)}</td>
       <td><input type="checkbox" ${f.pertinenza ? 'checked' : ''} onchange="setTpl(${i},'pertinenza',this.checked)"></td>
       <td><button class="icon" onclick="delTpl(${i})">✕</button></td></tr>`).join('')}
-  </table></div><div class="row" style="margin-top:10px"><button class="ghost" onclick="addTpl()">+ Voce</button></div></div>
+  </table></div><div class="row" style="margin-top:10px"><button class="ghost" onclick="addTpl()">+ Voce</button>
+    ${Object.keys(DB.months).some(k => k.startsWith(y)) ? `<button class="ghost" onclick="applyTpl()">Applica ai mesi già creati…</button>` : ''}</div>
+  <p class="note">Per una voce con importi diversi in mesi diversi (es. assicurazioni) crea più righe con lo stesso nome, ognuna con il suo importo e i suoi mesi.
+  Le modifiche al modello valgono per i mesi creati in seguito; usa <i>Applica ai mesi già creati</i> per aggiornare anche quelli esistenti.</p></div>
 
   <div class="card"><h2>Backup dei dati</h2>
     <div class="row"><button class="primary" onclick="exportJSON()">Esporta dati…</button>
@@ -756,9 +776,38 @@ function deleteYear(y){
 function setCat(i, k, v){ SY().categories[i][k] = k === 'budgetYear' ? num(v) : v; saveDB(); render(); }
 function addCat(){ SY().categories.push({id:uid(), name:'Nuova categoria', kind:'spesa', budgetYear:0, pertinenza:true, color:'#888888'}); saveDB(); render(); }
 function delCat(i){ if (!confirm(`Eliminare la categoria "${SY().categories[i].name}" dal ${setYear}?`)) return; SY().categories.splice(i,1); saveDB(); render(); }
+const MESI3 = MESI.map(m => m.slice(0,3));
+let openTpl = null;
+function monthPicker(f, i){
+  const all = !Array.isArray(f.months), sel = all ? MESI.map((_,j) => j+1) : f.months;
+  const label = all ? 'Tutti i mesi' : (sel.length ? sel.slice().sort((a,b) => a-b).map(m => MESI3[m-1]).join(', ') : 'Nessun mese');
+  return `<details class="mpick" ${openTpl === i ? 'open' : ''} ontoggle="if(this.open)openTpl=${i};else if(openTpl===${i})openTpl=null">
+    <summary class="${!all && !sel.length ? 'neg' : ''}">${label}</summary>
+    <div class="mpick-box">
+      <label class="all"><input type="checkbox" ${all ? 'checked' : ''} onchange="setTplMonths(${i},'all',this.checked)"> Seleziona tutto</label>
+      <div class="mpick-grid">${MESI3.map((m,j) => `<label><input type="checkbox" ${sel.includes(j+1) ? 'checked' : ''} onchange="setTplMonths(${i},${j+1},this.checked)"> ${m}</label>`).join('')}</div>
+    </div></details>`;
+}
+function setTplMonths(i, m, on){
+  const f = SY().fixedTemplate[i];
+  if (m === 'all') { if (on) delete f.months; else f.months = []; }
+  else {
+    let sel = Array.isArray(f.months) ? f.months.slice() : MESI.map((_,j) => j+1);
+    sel = on ? [...new Set([...sel, m])] : sel.filter(x => x !== m);
+    sel.sort((a,b) => a-b);
+    if (sel.length === 12) delete f.months; else f.months = sel;
+  }
+  openTpl = i; saveDB(); render();
+}
+function applyTpl(){
+  const ks = Object.keys(DB.months).filter(k => k.startsWith(setYear)).sort();
+  if (!confirm(`Sostituire le voci fisse dei ${ks.length} mesi già creati del ${setYear} con quelle del modello?\nLe modifiche fatte a mano nelle voci fisse di quei mesi andranno perse (le spese variabili non vengono toccate).`)) return;
+  ks.forEach(k => { DB.months[k].fixed = tplFor(k); });
+  saveDB(); render(); toast(`Modello applicato a ${ks.length} mesi`);
+}
 function setTpl(i, k, v){ SY().fixedTemplate[i][k] = k === 'amount' ? num(v) : v; saveDB(); render(); }
 function addTpl(){ SY().fixedTemplate.push({id:uid(), name:'Nuova voce', type:'uscita', cur:'EUR', amount:0, pertinenza:true}); saveDB(); render(); }
-function delTpl(i){ if (!confirm(`Eliminare "${SY().fixedTemplate[i].name}" dal modello ${setYear}? I mesi già creati non cambiano.`)) return; SY().fixedTemplate.splice(i,1); saveDB(); render(); }
+function delTpl(i){ openTpl = null; if (!confirm(`Eliminare "${SY().fixedTemplate[i].name}" dal modello ${setYear}? I mesi già creati non cambiano.`)) return; SY().fixedTemplate.splice(i,1); saveDB(); render(); }
 function exportJSON(){
   const d = new Date(), p = n => String(n).padStart(2,'0');
   saveFile(`Contabilita ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.json`, JSON.stringify(DB));

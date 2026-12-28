@@ -1,6 +1,6 @@
 // Tiene la pagina in memoria sull'iPhone, così si apre anche senza rete.
 // La versione viene aggiornata da build.sh a ogni compilazione.
-const CACHE = 'contabilita-20261228114603';
+const CACHE = 'contabilita-20261228143600';
 const FILES = ['./', 'index.html', 'seed.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
